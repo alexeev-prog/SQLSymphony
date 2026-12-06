@@ -1,29 +1,44 @@
-# Documentation of examples of using SQLSymphony ORM
+# SQLSymphony ORM documentation
 
-<div align="center">  
-  <p align="center">
-    SQLSymphony: The elegant and powerful SQLite3 ORM for Python
-    <br />
-    <a href="https://alexeev-prog.github.io/SQLSymphony/"><strong>Explore the docs »</strong></a>
-    <br />
-    <br />
-    <a href="https://alexeev-prog.github.io/SQLSymphony/">Documentation</a>
-    ·
-    <a href="https://github.com/alexeev-prog/SQLSymphony/blob/main/LICENSE">License</a>
-  </p>
-</div>
-<br>
-<p align="center">
-	<img src="https://img.shields.io/github/languages/top/alexeev-prog/SQLSymphony?style=for-the-badge">
-	<img src="https://img.shields.io/github/languages/count/alexeev-prog/SQLSymphony?style=for-the-badge">
-	<img src="https://img.shields.io/github/license/alexeev-prog/SQLSymphony?style=for-the-badge">
-	<img src="https://img.shields.io/github/stars/alexeev-prog/SQLSymphony?style=for-the-badge">
-	<img src="https://img.shields.io/github/issues/alexeev-prog/SQLSymphony?style=for-the-badge">
-	<img src="https://img.shields.io/github/last-commit/alexeev-prog/SQLSymphony?style=for-the-badge">
-</p>
+SQLSymphony is a typed, multi-backend SQL ORM for Python 3.12+ with support
+for SQLite, PostgreSQL and MySQL/MariaDB.
 
-## Content
-Nope
+## Start here
 
-## Additional content
-Nope
+- [README](../../README.md) — installation, quickstart, querying, relations,
+  indexes, transactions and migrations.
+- [Examples](../../examples/README.md) — runnable SQLite, PostgreSQL, MySQL,
+  transaction, session and hashing examples.
+- [Changelog](../../CHANGELOG.md) — release notes.
+
+## Backends
+
+| Backend | URL | Driver |
+| --- | --- | --- |
+| SQLite | `sqlite:///app.db` | standard library |
+| PostgreSQL | `postgresql://user:pass@host:5432/app` | `psycopg[binary]` or `psycopg2` |
+| MySQL/MariaDB | `mysql://user:pass@host:3306/app` | `pymysql` |
+
+```python
+from sqlsymphony_orm import CharField, Model, configure
+
+configure("sqlite:///app.db")
+
+
+class User(Model):
+    name = CharField(max_length=80, null=False, index=True)
+
+
+User.create_table()
+User.objects.create(name="Alice")
+```
+
+## API overview
+
+- `Model`, `Manager`, `QuerySet` — models and CRUD.
+- `Q`, `QueryBuilder` — composable query expressions.
+- `ForeignKey`, `OneToOneField` — relationships and reverse managers.
+- `Index`, `UniqueConstraint`, `CheckConstraint` — schema metadata.
+- `Engine.transaction()` — atomic blocks with nested savepoints.
+- `SQLiteSession`, `SQLiteMigrationManager` — compatibility session and
+  migrations.

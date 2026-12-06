@@ -1,29 +1,43 @@
-# Документация примеров использования SQLSymphony ORM
+# Документация SQLSymphony ORM
 
-<div align="center">  
-  <p align="center">
-    SQLSymphony: The elegant and powerful SQLite3 ORM for Python
-    <br />
-    <a href="https://alexeev-prog.github.io/SQLSymphony/"><strong>Explore the docs »</strong></a>
-    <br />
-    <br />
-    <a href="https://alexeev-prog.github.io/SQLSymphony/">Documentation</a>
-    ·
-    <a href="https://github.com/alexeev-prog/SQLSymphony/blob/main/LICENSE">License</a>
-  </p>
-</div>
-<br>
-<p align="center">
-	<img src="https://img.shields.io/github/languages/top/alexeev-prog/SQLSymphony?style=for-the-badge">
-	<img src="https://img.shields.io/github/languages/count/alexeev-prog/SQLSymphony?style=for-the-badge">
-	<img src="https://img.shields.io/github/license/alexeev-prog/SQLSymphony?style=for-the-badge">
-	<img src="https://img.shields.io/github/stars/alexeev-prog/SQLSymphony?style=for-the-badge">
-	<img src="https://img.shields.io/github/issues/alexeev-prog/SQLSymphony?style=for-the-badge">
-	<img src="https://img.shields.io/github/last-commit/alexeev-prog/SQLSymphony?style=for-the-badge">
-</p>
+SQLSymphony — типизированная ORM для Python 3.12+ с поддержкой SQLite,
+PostgreSQL и MySQL/MariaDB.
 
-## Содержание
+## С чего начать
 
-## Дополнительные материалы
+- [README](../../README.md) — установка, быстрый старт, запросы, связи,
+  индексы, транзакции и миграции.
+- [Примеры](../../examples/README.md) — SQLite, PostgreSQL, MySQL, транзакции,
+  сессии и хэширование.
+- [История изменений](../../CHANGELOG.md).
 
- + [Создаем свою ORM на python с документацией](https://github.com/alexeev-prog/SQLSymphony/blob/main/docs/ru/article.md)
+## Бэкенды
+
+| Бэкенд | URL | Драйвер |
+| --- | --- | --- |
+| SQLite | `sqlite:///app.db` | стандартная библиотека |
+| PostgreSQL | `postgresql://user:pass@host:5432/app` | `psycopg[binary]` или `psycopg2` |
+| MySQL/MariaDB | `mysql://user:pass@host:3306/app` | `pymysql` |
+
+```python
+from sqlsymphony_orm import CharField, Model, configure
+
+configure("sqlite:///app.db")
+
+
+class User(Model):
+    name = CharField(max_length=80, null=False, index=True)
+
+
+User.create_table()
+User.objects.create(name="Alice")
+```
+
+## Возможности
+
+- `Model`, `Manager`, `QuerySet` — модели и CRUD.
+- `Q`, `QueryBuilder` — безопасные выражения с параметрами.
+- `ForeignKey`, `OneToOneField` — связи и обратные менеджеры.
+- `Index`, `UniqueConstraint`, `CheckConstraint` — индексы и ограничения.
+- `Engine.transaction()` — транзакции с вложенными savepoint.
+- `SQLiteSession`, `SQLiteMigrationManager` — совместимый session API и миграции.

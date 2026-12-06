@@ -1,0 +1,141 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sqlsymphony-orm"
+version = "0.6.0"
+description = "A typed, multi-backend SQL ORM for Python: async, AI/vector, encodings, safe migrations"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+authors = [{ name = "alexeev-prog", email = "dev.alexeev@mail.ru" }]
+keywords = [
+    "orm",
+    "sql",
+    "sqlite",
+    "postgresql",
+    "mysql",
+    "database",
+    "query-builder",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Database",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+dependencies = [
+    "loguru>=0.7.3",
+    "rich>=13.9",
+]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.2"]
+mysql = ["pymysql>=1.1"]
+security = ["cryptography>=43", "argon2-cffi>=23"]
+ml = ["pandas>=2.2", "pyarrow>=17", "polars>=1.0", "pydantic>=2.9"]
+ai = ["openai>=1.40", "llama-cpp-python>=0.3"]
+all = [
+    "psycopg[binary]>=3.2",
+    "pymysql>=1.1",
+    "cryptography>=43",
+    "argon2-cffi>=23",
+    "pandas>=2.2",
+    "pyarrow>=17",
+    "polars>=1.0",
+    "pydantic>=2.9",
+]
+
+[project.scripts]
+sqlsymphony = "sqlsymphony_orm.cli:main"
+
+[project.urls]
+Documentation = "https://alexeev-prog.github.io/SQLSymphony/"
+Repository = "https://github.com/alexeev-prog/SQLSymphony"
+Issues = "https://github.com/alexeev-prog/SQLSymphony/issues"
+
+[dependency-groups]
+dev = [
+    "mypy>=1.14",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "ruff>=0.9",
+    "cryptography>=43",
+    "argon2-cffi>=23",
+    "pandas>=2.2",
+    "pyarrow>=17",
+    "pydantic>=2.9",
+]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sqlsymphony_orm"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/sqlsymphony_orm", "tests", "examples", "README.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --strict-config --cov=sqlsymphony_orm --cov-report=term-missing"
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.coverage.run]
+source = ["sqlsymphony_orm"]
+branch = false
+omit = ["*/__main__.py"]
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true
+skip_covered = false
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "if __name__ == [\"']__main__[\"']:",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B011", "RUF012", "RUF015"]
+"examples/**" = ["T201"]
+"src/sqlsymphony_orm/utils/slugger.py" = ["RUF001"]
+"src/sqlsymphony_orm/migrations/migrations_manager.py" = ["RUF001"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+check_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_defs = true
+ignore_missing_imports = true
+no_implicit_optional = true
+show_error_codes = true
+warn_redundant_casts = true
+warn_return_any = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["tests.*", "examples.*"]
+disallow_untyped_defs = false

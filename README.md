@@ -1,919 +1,727 @@
-# SQLSymphony
-<a id="readme-top"></a> 
+# SQLSymphony ORM
 
-<div align="center">  
-  <p align="center">
-    SQLSymphony: The elegant and powerful SQLite3 ORM for Python
-    <br />
-    <a href="https://alexeev-prog.github.io/SQLSymphony/"><strong>Explore the docs »</strong></a>
-    <br />
-    <br />
-    <a href="#-comparison-with-alternatives">Comparison with Alternatives</a>
-    .
-    <a href="#-why-choose-sqlsymphony">Why Choose SQLSymphony</a>
-    ·
-    <a href="#-key-features">Key Features</a>
-    ·
-    <a href="#-getting-started">Getting Started</a>
-    ·
-    <a href="#-usage-examples">Basic Usage</a>
-    ·
-    <a href="#-specifications">Specification</a>
-    ·
-    <a href="https://alexeev-prog.github.io/SQLSymphony/">Documentation</a>
-    ·
-    <a href="https://github.com/alexeev-prog/SQLSymphony/blob/main/LICENSE">License</a>
-  </p>
-</div>
-<br>
 <p align="center">
-	<img src="https://img.shields.io/github/languages/top/alexeev-prog/SQLSymphony?style=for-the-badge">
-	<img src="https://img.shields.io/github/languages/count/alexeev-prog/SQLSymphony?style=for-the-badge">
-	<img src="https://img.shields.io/github/license/alexeev-prog/SQLSymphony?style=for-the-badge">
-	<img src="https://img.shields.io/github/stars/alexeev-prog/SQLSymphony?style=for-the-badge">
-	<img src="https://img.shields.io/github/issues/alexeev-prog/SQLSymphony?style=for-the-badge">
-	<img src="https://img.shields.io/github/last-commit/alexeev-prog/SQLSymphony?style=for-the-badge">
+  <strong>A small, typed, multi-backend SQL ORM for Python 3.12+</strong><br>
+  SQLite · PostgreSQL · MySQL/MariaDB
 </p>
 
- > SQLSymphony: The elegant and powerful SQLite3 ORM for Python
+<p align="center">
+  <a href="https://github.com/alexeev-prog/SQLSymphony/actions/workflows/ci.yml"><img src="https://github.com/alexeev-prog/SQLSymphony/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://pypi.org/project/sqlsymphony-orm/"><img src="https://img.shields.io/pypi/v/sqlsymphony-orm.svg" alt="PyPI"></a>
+  <a href="https://github.com/alexeev-prog/SQLSymphony/blob/main/LICENSE"><img src="https://img.shields.io/github/license/alexeev-prog/SQLSymphony.svg" alt="License"></a>
+  <img src="https://img.shields.io/badge/python-3.12%20%7C%203.13-blue.svg" alt="Python 3.12 | 3.13">
+</p>
 
-> [!CAUTION]
-> At the moment, SQLSymphony is archived and not supported. I create new ORM library later.
+SQLSymphony is a lightweight ORM with a Pythonic model API, safe bound
+parameters, relationships, indexes, transactions and a small migration tool.
+It is designed for small services, desktop applications, prototypes and
+teaching: the whole runtime is auditable, typed and covered by tests.
+
+```python
+from sqlsymphony_orm import CharField, IntegerField, Model, configure
+
+configure("sqlite:///app.db")
 
 
-SQLSymphony is a **lightweight** ✨, **powerful** 💪, and **high-performance**⚡️, Object-Relational Mapping (ORM) library for Python, designed to simplify the interaction with SQLite3 databases. It provides a Pythonic, object-oriented interface that allows developers to focus on their application's bussiness logic rather than the underlying database management.
+class User(Model):
+    name = CharField(max_length=80, null=False, index=True)
+    age = IntegerField(default=0)
 
-<p align='center'>SQLSymphony ORM - powerful and simple ORM for python</p>
 
-## 🌟 Comparison with Alternatives
+User.create_table()
+alice = User.objects.create(name="Alice", age=31)
+print(User.objects.filter(age__gte=18).order_by("-age").values_list("name", flat=True))
+```
 
-| Feature                          | SqlSymphony  | SQLAlchemy | Peewee  |
-| -------------------------------- | ------------ | ---------- | ------- |
-| 💫 Simplicity                    | ✔️          | ✔️         | ✔️      |
-| 🚀 Performance                   | ✔️          | ❌         | ✔️      |
-| 🌐 Database Agnosticism          | ❌         | ✔️         | ❌      |
-| 📚 Comprehensive Documentation   | ✔️          | ✔️         | ✔️      |
-| 🔥 Active Development            | ✔️          | ✔️         | ❌      |
-| 💻 Audit changes & reverts       | ✔️          | ❌         | ❌      |
-| ⚡ ASYNC Support                 | COMING SOON     | ✔️ (v2)    | ❌      |
+## Why SQLSymphony
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+- **Typed and small.** The package ships `py.typed`, passes `mypy`, and uses
+  Python 3.12+ features such as PEP 695 type aliases, `StrEnum` and `Self`.
+- **Three real backends.** SQLite works out of the box; PostgreSQL and MySQL
+  are optional extras with the same model/query API.
+- **Safe by default.** Values are always sent as bound parameters; identifiers
+  are quoted by the active dialect.
+- **Batteries included.** Fields, foreign keys, one-to-one and many-to-many
+  relations, indexes, unique/check constraints, transactions with nested
+  savepoints, migrations, hashing, slug generation and change auditing.
+- **Async without a rewrite.** `AsyncEngine`/`AsyncManager` wrap the same
+  synchronous drivers in a thread pool, so every backend gets `await` support.
+- **Operational tools.** Connection pooling, encrypted fields, password
+  hashing, SQLite backups and WAL, integrity checks and a connection-free
+  schema-diff migration autogenerator.
+- **Search and AI helpers.** FTS5 full-text search, vector KNN search,
+  retrieval-augmented prompts and dataframe export.
+- **Observability.** `select_related` eager loading, N+1 detection,
+  `EXPLAIN` plans, an LRU/TTL cache and OpenTelemetry tracing.
+- **100% test coverage.** Every source line is exercised by the test suite,
+  including both optional drivers (with fakes) and error paths.
 
-## 🤔 Why Choose SqlSymphony?
+## Installation
 
-✨ Simplicity: SqlSymphony offers a straightforward and intuitive API for performing CRUD operations, filtering, sorting, and more, making it a breeze to work with databases in your Python projects.
-
-💪 Flexibility: The library is designed to be database-agnostic, allowing you to switch between different SQLite3 implementations without modifying your codebase.
-
-⚡️ Performance: SqlSymphony is optimized for performance, leveraging techniques like lazy loading and eager loading to minimize database queries and improve overall efficiency.
-
-📚 Comprehensive Documentation: SqlSymphony comes with detailed documentation, including usage examples and API reference, to help you get started quickly and efficiently.
-
-🔍 Maintainability: The codebase follows best practices in software engineering, including principles like SOLID, Clean Code, and modular design, ensuring the library is easy to extend and maintain.
-
-🧪 Extensive Test Coverage: SqlSymphony is backed by a comprehensive test suite, ensuring the library's reliability and stability.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-## 📚 Key Features
-
-- Intuitive API: Pythonic, object-oriented interface for interacting with SQLite3 databases.
-- Database Agnosticism: Seamlessly switch between different SQLite3 implementations.
-- Performance Optimization: Lazy loading, eager loading, and other techniques for efficient database queries.
-- Comprehensive Documentation: Detailed usage examples and API reference to help you get started.
-- Modular Design: Clean, maintainable codebase that follows best software engineering practices.
-- Extensive Test Coverage: Robust test suite to ensure the library's reliability and stability.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-## 🚀 Getting Started
-
-SQLSymphony is available on [PyPI](https://pypi.org/project/sqlsymphony_orm). Simply install the package into your project environment with PIP:
+With [uv](https://docs.astral.sh/uv/) (recommended):
 
 ```bash
-pip install sqlsymphony_orm
+uv add sqlsymphony-orm
+
+# PostgreSQL
+uv add "sqlsymphony-orm[postgres]"
+
+# MySQL / MariaDB
+uv add "sqlsymphony-orm[mysql]"
+
+# Both drivers
+uv add "sqlsymphony-orm[all]"
 ```
 
-Once installed, you can start using the library in your Python projects. Check out the [documentation](https://alexeev-prog.github.io/SQLSymphony) for detailed usage examples and API reference.
+With pip:
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-## 💻 Usage Examples
-
-## Security.Hashing
-A security module created for hash functions.
-
-<details>
-
-<summary>PlainHasher</summary>
-
-```python
-from sqlsymphony_orm.security.hashing import PlainHasher, HashAlgorithm
-
-hasher = PlainHasher(HashAlgorithm.SHA512) # also: SHA256, SHA512, MD5, BLAKE2B, BLAKE2S
-
-hash1 = hasher.hash('password')
-hash2 = hasher.hash('pasword')
-
-hasher.verify('password', hash1) # True
-hasher.verify('password', hash2) # False
+```bash
+pip install sqlsymphony-orm
+pip install "sqlsymphony-orm[postgres]"
 ```
 
-</details>
+Python **3.12** or **3.13** is required.
 
-<details>
-
-<summary>SaltedHasher</summary>
+## Database URLs
 
 ```python
-from sqlsymphony_orm.security.hashing import SaltedHasher, HashAlgorithm
+from sqlsymphony_orm import configure
 
-hasher = SaltedHasher(HashAlgorithm.SHA512, salt='SALT') # also: SHA256, SHA512, MD5, BLAKE2B, BLAKE2S
-hasher2 = SaltedHasher(HashAlgorithm.SHA512, salt='SALT2') # also: SHA256, SHA512, MD5, BLAKE2B, BLAKE2S
-
-hash1 = hasher.hash('password')
-hash2 = hasher2.hash('password')
-
-hasher.verify('password', hash1) # True
-hasher.verify('password', hash2) # False
+configure("sqlite:///app.db")  # relative file
+configure("sqlite:///:memory:")  # in-memory database
+configure("postgresql://user:secret@localhost:5432/app?sslmode=require")
+configure("mysql://user:secret@localhost:3306/app?charset=utf8mb4")
+configure("mariadb://user:secret@localhost:3306/app")
 ```
 
-</details>
-
-### Migrations from old model to new model
-During migration, a migrations directory is created, where database backups are stored, as well as a file sqlsymphony_migrates.json, which stores information about migrations. If you want to restore the database, then call the revert_migration function with the index_key parameter (by default -1, that is, the last migration), it will take the name of the database backup from sqlsymphony_migrates.json and replace the current database with the backup one. The current database file is taken from Session.
-
-<details>
-
-<summary>Migrate from old model to new model</summary>
+`configure()` registers a default engine. A model can also select its own
+database:
 
 ```python
-from sqlsymphony_orm.datatypes.fields import IntegerField, RealField, TextField
-from sqlsymphony_orm.models.session_models import SessionModel
-from sqlsymphony_orm.models.session_models import SQLiteSession
-from sqlsymphony_orm.queries import QueryBuilder
-from sqlsymphony_orm.migrations.migrations_manager import SQLiteMigrationManager
-from time import time
-
-start = time()
-session = SQLiteSession("example.db")
+from sqlsymphony_orm import Model, TextField
 
 
-class User(SessionModel):
-	__tablename__ = "Users"
+class AuditLog(Model):
+    __database__ = "sqlite:///audit.db"
+    message = TextField(null=False)
+```
 
-	id = IntegerField(primary_key=True)
-	name = TextField(null=False)
-	cash = RealField(null=False, default=0.0)
+URL schemes are aliases for the same dialect: `postgres` / `postgresql`,
+`mysql` / `mariadb`. Driver-specific schemes such as
+`postgresql+psycopg://...` are accepted too.
 
-	def __repr__(self):
-		return f"<User {self.pk}>"
+An `Engine` owns one lazily opened connection. For concurrent workloads wrap it
+in a `ConnectionPool` (see [Async and connection pooling](#async-and-connection-pooling)),
+or use a separate engine per thread/process.
 
+## Models and fields
 
-class User2(SessionModel):
-	__tablename__ = "Users"
+A model class gets an auto-incrementing `id` primary key unless another field
+is declared as `primary_key=True`.
 
-	id = IntegerField(primary_key=True)
-	name = TextField(null=False)
-	cash = RealField(null=False, default=0.0)
-	password = TextField(default="password1234")
-
-	def __repr__(self):
-		return f"<User {self.pk}>"
-
-
-class Comment(SessionModel):
-	id = IntegerField(primary_key=True)
-	name = TextField(null=False)
-	user_id = IntegerField(null=False)
-
-
-user = User(name="John")
-user2 = User(name="Bob")
-user3 = User(name="Ellie")
-session.add(user)
-session.commit()
-session.add(user2)
-session.commit()
-session.add(user3)
-session.commit()
-session.delete(user3)
-session.commit()
-session.update(model=user2, name="Anna")
-session.commit()
-
-comment = Comment(name=user.name, user_id=user.pk)
-session.add(comment)
-session.commit()
-
-print(
-	session.filter(QueryBuilder().SELECT("*").FROM(User.table_name).WHERE(name="Anna"))
+```python
+from sqlsymphony_orm import (
+    BooleanField,
+    CharField,
+    DateField,
+    DateTimeField,
+    DecimalField,
+    FloatField,
+    IntegerField,
+    JSONField,
+    Model,
+    SlugField,
+    TextField,
+    UUIDField,
 )
-print(session.get_all())
-print(session.get_all_by_model(User))
-print(user.pk)
 
-migrations_manager = SQLiteMigrationManager(session)
-migrations_manager.migrate_from_model(User, User2, "Users", "UserAnd")
 
-session.close()
+class Article(Model):
+    title = CharField(max_length=200, null=False, index=True)
+    slug = SlugField(max_length=220, populate_from="title")
+    body = TextField(null=True)
+    rating = FloatField(default=0.0)
+    price = DecimalField(max_digits=10, decimal_places=2, default="0.00")
+    published = BooleanField(default=False)
+    published_on = DateField(null=True)
+    created_at = DateTimeField(auto_now_add=True)
+    updated_at = DateTimeField(auto_now=True)
+    metadata = JSONField(default=dict)
+    external_id = UUIDField(null=True)
 
-end = time()
 
-total = round(end - start, 2)
-
-print(f"Execution time: {total}s")
+Article.create_table()
 ```
 
-</details>
+Field arguments shared by most fields:
 
-<details>
+| Argument | Meaning |
+| --- | --- |
+| `null` | Allow `NULL` (default `True`) |
+| `default` | Python default; callables are supported |
+| `unique` | Add a `UNIQUE` constraint |
+| `index` | Create an index |
+| `primary_key` | Mark the primary key |
+| `db_column` | Override the database column name |
+| `validators` | Extra callables returning `True`/`False` |
+| `choices` | Allowed values tuple |
+| `help_text` | Documentation only |
 
-<summary>Revert last migration (rollback database)</summary>	
+Validation happens on model construction and on `update()`/`QuerySet.update()`.
+Invalid values raise `FieldValidationError`; missing non-null values raise
+`NullableFieldError`.
+
+## Relations
 
 ```python
-from sqlsymphony_orm.datatypes.fields import IntegerField, RealField, TextField
-from sqlsymphony_orm.models.session_models import SessionModel
-from sqlsymphony_orm.models.session_models import SQLiteSession
-from sqlsymphony_orm.queries import QueryBuilder
-from sqlsymphony_orm.migrations.migrations_manager import SQLiteMigrationManager
-from time import time
+from sqlsymphony_orm import CharField, ForeignKey, Model, OneToOneField, configure
 
-start = time()
-session = SQLiteSession("example.db")
+engine = configure("sqlite:///relations.db")
 
 
-class User(SessionModel):
-	__tablename__ = "Users"
-
-	id = IntegerField(primary_key=True)
-	name = TextField(null=False)
-	cash = RealField(null=False, default=0.0)
-
-	def __repr__(self):
-		return f"<User {self.pk}>"
+class Author(Model):
+    name = CharField(max_length=80, null=False)
 
 
-class User2(SessionModel):
-	__tablename__ = "Users"
-
-	id = IntegerField(primary_key=True)
-	name = TextField(null=False)
-	cash = RealField(null=False, default=0.0)
-	password = TextField(default="password1234")
-
-	def __repr__(self):
-		return f"<User {self.pk}>"
+class Book(Model):
+    title = CharField(max_length=120, null=False)
+    author = ForeignKey(Author, related_name="books", on_delete="CASCADE")
 
 
-class Comment(SessionModel):
-	id = IntegerField(primary_key=True)
-	name = TextField(null=False)
-	user_id = IntegerField(null=False)
+class Profile(Model):
+    author = OneToOneField(Author, related_name="profile", on_delete="CASCADE")
+    website = CharField(max_length=200, null=True)
 
 
-user = User(name="John")
-user2 = User(name="Bob")
-user3 = User(name="Ellie")
-session.add(user)
-session.commit()
-session.add(user2)
-session.commit()
-session.add(user3)
-session.commit()
-session.delete(user3)
-session.commit()
-session.update(model=user2, name="Anna")
-session.commit()
+engine.create_all(Author, Book, Profile)
 
-comment = Comment(name=user.name, user_id=user.pk)
-session.add(comment)
-session.commit()
+author = Author.objects.create(name="Ursula K. Le Guin")
+author.books.create(title="The Left Hand of Darkness")
+Profile.objects.create(author=author)
 
-print(
-	session.filter(QueryBuilder().SELECT("*").FROM(User.table_name).WHERE(name="Anna"))
+print(author.books.count())  # reverse manager
+print(author.profile.website)  # one-to-one reverse object (or None)
+```
+
+`ForeignKey` accepts a model class or a lazy string name. `on_delete` supports
+`CASCADE`, `SET NULL`, `RESTRICT`, `NO ACTION` and `SET DEFAULT`. Foreign-key
+columns are indexed by default and named `<field>_id` unless `db_column` is
+given.
+
+Many-to-many relations use a join table created alongside the model:
+
+```python
+from sqlsymphony_orm import CharField, ManyToManyField, Model
+
+
+class Tag(Model):
+    name = CharField(max_length=40, null=False)
+
+
+class Book(Model):
+    title = CharField(max_length=120, null=False)
+    tags = ManyToManyField(Tag, related_name="books")
+
+
+Book.create_table()
+book = Book.objects.create(title="Dune")
+book.tags.add(Tag.objects.create(name="sci-fi"))
+print([tag.name for tag in book.tags.all()])
+```
+
+Load forward foreign keys in bulk with `select_related("author")` or nested
+paths such as `select_related("book__author")`.
+
+## Indexes and constraints
+
+```python
+from sqlsymphony_orm import (
+    CharField,
+    CheckConstraint,
+    Index,
+    IntegerField,
+    Model,
+    UniqueConstraint,
 )
-print(session.get_all())
+
+
+class Order(Model):
+    user_id = IntegerField(null=False)
+    status = CharField(max_length=20, default="new")
+    total = IntegerField(default=0)
+
+    class Meta:
+        ordering = ("-id",)
+        indexes = (
+            Index(fields=("user_id", "status")),
+            Index(fields=("status",), name="idx_order_status"),
+        )
+        constraints = (
+            UniqueConstraint(fields=("user_id", "status"), name="uq_user_status"),
+            CheckConstraint("total >= 0", name="order_total_non_negative"),
+        )
+```
+
+The schema builder renders dialect-specific DDL:
+
+- SQLite: `INTEGER PRIMARY KEY AUTOINCREMENT`, `WITHOUT ROWID` support;
+- PostgreSQL: `SERIAL`/`BIGSERIAL`, `JSONB`, `UUID`, `BYTEA`, `RETURNING`;
+- MySQL: `AUTO_INCREMENT`, inline `KEY`/`UNIQUE KEY`, `ENGINE=InnoDB`.
+
+## Querying
+
+```python
+from sqlsymphony_orm import Q
+
+User.objects.all()
+User.objects.filter(age__gte=18).order_by("-age")
+User.objects.exclude(name="spam")
+User.objects.filter(Q(name="Alice") | Q(name="Bob"))
+User.objects.filter(name__icontains="ali")
+User.objects.get(email="alice@example.com")
+User.objects.first()
+User.objects.last()
+User.objects.count()
+User.objects.exists()
+
+User.objects.filter(age__lt=18).values("name", "age")
+User.objects.values_list("name", flat=True)
+User.objects.filter(age__lt=18).update(age=18)
+User.objects.filter(age__lt=0).delete()
+```
+
+Lookups: `exact`, `iexact`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `range`,
+`contains`, `icontains`, `startswith`, `istartswith`, `endswith`,
+`iendswith`, `isnull`.
+
+`QuerySet` objects are immutable and chainable. Terminating methods return
+lists or model instances, so they are easy to use in scripts.
+
+## Transactions
+
+The engine uses explicit transactions for multi-statement work. Nested blocks
+use savepoints.
+
+```python
+with engine.transaction():
+    alice.balance -= 100
+    bob.balance += 100
+    alice.save()
+    bob.save()
+
+try:
+    with engine.transaction():
+        account.balance -= 50
+        account.save()
+        raise RuntimeError("rollback")
+except RuntimeError:
+    pass
+```
+
+`Engine(autocommit=True)` is the default; writes commit immediately. Inside a
+transaction block all statements are held until commit/rollback.
+
+## Sessions and migrations
+
+The original session API remains available for small scripts:
+
+```python
+from sqlsymphony_orm import CharField
+from sqlsymphony_orm.models.session_models import SessionModel, SQLiteSession
+
+session = SQLiteSession("app.db")
+
+
+class User(SessionModel):
+    __tablename__ = "users"
+    name = CharField(max_length=80, null=False)
+
+
+session.add(User(name="Alice"))
+session.commit()
 print(session.get_all_by_model(User))
-print(user.pk)
-
-migrations_manager = SQLiteMigrationManager(session)
-migrations_manager.migrate_from_model(User, User2, "Users", "UserAnd")
-migrations_manager.revert_migration(-1) # -1 is last index key
-
-session.close()
-
-end = time()
-
-total = round(end - start, 2)
-
-print(f"Execution time: {total}s")
-```
-
-</details>
-
-### Fields
-![fields](https://github.com/alexeev-prog/SQLSymphony/raw/refs/heads/main/docs/img/fields.png)
-
-### Basic Features
-<details>
-<summary>Cache Performance</summary>
-
-```python
-from sqlsymphony_orm.performance.cache import cached, SingletonCache, InMemoryCache
-
-
-@cached(SingletonCache(InMemoryCache, max_size=1000, ttl=60))
-def fetch_data(param1: str, param2: str):
-	return {'data': f'{param1} and {param2}'}
-
-result1 = fetch_data('foo', 'bar')
-print(result1) # caching
-result2 = fetch_data('foo', 'bar')
-print(result2) # cached
-
-result3 = fetch_data('baz', 'qux')
-print(result3) # not cached
-```
-
-</details>
-
-<details>
-<summary>RAW SQL Query</summary>
-
-```python
-from sqlsymphony_orm.database.connection import SQLiteDBConnector
-from sqlsymphony_orm.queries import raw_sql_query
-
-connector = SQLiteDBConnector().connect('database.db')
-
-
-@raw_sql_query(connector=connector, values=('John',))
-def insert():
-	return 'INSERT INTO Users (name) VALUES (?)'
-```
-
-</details>
-
-<details>
-<summary>Session SQL Query Executor</summary>
-
-```python
-from sqlsymphony_orm.database.manager import SQLiteDatabaseSession
-from sqlsymphony_orm.database.connection import SQLiteDBConnector
-
-with SQLiteDatabaseSession(connector, commit=True) as session:
-	session.fetch(
-		"CREATE TABLE IF NOT EXISTS BALABOLA (id INTEGER PRIMARY KEY, name VarChar(32))"
-	)
-```	
-
-</details>
-
-<details>
-<summary>MultiModel Manager</summary>
-
-```python
-from sqlsymphony_orm.datatypes.fields import IntegerField, CharField, RealField, TextField, SlugField
-from sqlsymphony_orm.models.orm_models import Model
-from sqlsymphony_orm.database.manager import SQLiteMultiModelManager
-
-
-class BankAccount(Model):
-	__tablename__ = 'BankAccounts'
-	__database__ = 'bank.db'
-
-	id = IntegerField(primary_key=True)
-	name = TextField(null=False)
-	cash = RealField(null=False, default=0.0)
-
-	def __repr__(self):
-		return f'<BankAccount {self.pk}>'
-
-account = BankAccount(name="John", cash=100.0)
-
-mm_manager = SQLiteMultiModelManager('database.db')
-mm_manager.add_model(account)
-mm_manager.model_manager(account._model_name).create_table(account._table_name, account.get_formatted_sql_fields())
-mm_manager.model_manager(account._model_name).insert(account._table_name, account.get_formatted_sql_fields(), account.pk, account)
-mm_manager.model_manager(account._model_name).commit()
-```	
-
-</details>
-
-### Creating a Model
-
-#### Session Style
-With this method, you create and manage models and objects through an instance of the session class:
-
-```python
-from sqlsymphony_orm.datatypes.fields import IntegerField, RealField, TextField
-from sqlsymphony_orm.models.session_models import SessionModel
-from sqlsymphony_orm.models.session_models import SQLiteSession
-from sqlsymphony_orm.queries import QueryBuilder
-
-session = SQLiteSession('example.db')
-
-
-class User(SessionModel):
-	__tablename__ = "Users"
-
-	id = IntegerField(primary_key=True)
-	name = TextField(null=False)
-	cash = RealField(null=False, default=0.0)
-
-	def __repr__(self):
-		return f'<User {self.pk}>'
-
-
-user = User(name='John')
-user2 = User(name='Bob')
-user3 = User(name='Ellie')
-session.add(user)
-session.add(user2)
-session.add(user3)
-session.commit()
-session.delete(user3)
-session.commit()
-session.update(model=user2, name='Anna')
-session.commit()
-
-print(session.filter(QueryBuilder().SELECT(*User._original_fields.keys()).FROM(User.table_name).WHERE(name='Anna')))
-
 session.close()
 ```
 
-##### Performing CRUD Operations
-
-<details>
-<summary>Drop table</summary>
+Additive migrations keep a JSON history and a SQLite backup:
 
 ```python
-from sqlsymphony_orm.datatypes.fields import IntegerField, RealField, TextField
-from sqlsymphony_orm.models.session_models import SessionModel
-from sqlsymphony_orm.models.session_models import SQLiteSession
-from sqlsymphony_orm.queries import QueryBuilder
-
-session = SQLiteSession('example.db')
+from sqlsymphony_orm import FloatField
+from sqlsymphony_orm.migrations import SQLiteMigrationManager
 
 
-class User(SessionModel):
-	__tablename__ = "Users"
-
-	id = IntegerField(primary_key=True)
-	name = TextField(null=False)
-	cash = RealField(null=False, default=0.0)
-
-	def __repr__(self):
-		return f'<User {self.pk}>'
+class UserV2(SessionModel):
+    __tablename__ = "users"
+    name = CharField(max_length=80, null=False)
+    score = FloatField(default=0.0)
 
 
-user = User(name='John')
-user2 = User(name='Bob')
-user3 = User(name='Ellie')
-session.add(user)
-session.add(user2)
-session.add(user3)
-session.commit()
-session.delete(user3)
-session.commit()
-session.update(model=user2, name='Anna')
-session.commit()
-
-print(session.filter(QueryBuilder().SELECT(*User._original_fields.keys()).FROM(User.table_name).WHERE(name='Anna')))
-
-session.drop_table()
-session.close()
-```	
-
-</details>
-
-<details>
-<summary>Create a new record</summary>
-
-```python
-user = User(name='Charlie')
-session.add(user)
-session.commit()
-
-user2 = User(name='John')
-session.add(user2)
-session.commit()
-
-print(session.get_all())
+manager = SQLiteMigrationManager(session, "migrations")
+manager.migrate_from_model(User, UserV2, "users")
+manager.revert_migration()
 ```
 
-</details>
+Renames, added columns, dropped columns and `NOT NULL` validation are
+supported. Reverting restores the backup created before the migration.
 
-<details>
-<summary>Update record</summary>
+## Hashing, slugs and auditing
 
 ```python
-user = User(name='John')
-user2 = User(name='Bob')
-session.add(user)
-session.add(user2)
+from sqlsymphony_orm.security.hashing import HashAlgorithm, PlainHasher, SaltedHasher
+from sqlsymphony_orm.utils.slugger import slugify
 
-session.update(model=user2, name='Anna')
-session.commit()
+hasher = SaltedHasher(HashAlgorithm.SHA256, salt="app-salt")
+digest = hasher.hash("password")
+assert hasher.verify("password", digest)
 
-print(session.get_all())
+slugify("Привет, мир!")  # "privet-mir"
+slugify("Привет, мир!", allow_unicode=True)  # "привет-мир"
 ```
 
-</details>
+Model updates and deletes are recorded by the built-in audit manager:
+`instance.get_audit_history()`. `instance.rollback_last_action()` restores the
+last deleted row when a primary key is available.
 
-<details>
-<summary>Delete record</summary>
+## Async and connection pooling
+
+`AsyncEngine` runs the synchronous drivers in a thread pool, so the async API
+works on SQLite, PostgreSQL and MySQL without a separate driver:
 
 ```python
-user = User(name='John')
-user2 = User(name='Bob')
-user3 = User(name='Ellie')
+import asyncio
 
-session.add(user)
-session.add(user2)
-session.add(user3)
+from sqlsymphony_orm import CharField, IntegerField, Model, configure
+from sqlsymphony_orm.async_orm import AsyncEngine, AsyncManager
 
-session.commit()
+engine = configure("sqlite:///app.db")
 
-session.delete(user3)
 
-session.commit()
+class Task(Model):
+    title = CharField(max_length=80, null=False)
+    done = IntegerField(default=0)
 
-print(session.get_all())
+
+Task.create_table()
+
+
+async def main() -> None:
+    async_engine = AsyncEngine(engine)
+    manager = AsyncManager(Task, async_engine)
+    await manager.acreate(title="write docs")
+    print(await manager.acount())
+    print((await manager.filter(done=0).afirst()).title)
+    async for task in manager.all_async():
+        print(task.title)
+    await async_engine.close()
+
+
+asyncio.run(main())
 ```
 
-</details>
+`AsyncManager` mirrors `Manager` (`aget`, `afirst`, `acount`, `aexists`,
+`avalues`, `aupdate`, `adelete`, `abulk_create`); `AsyncQuerySet` accepts
+`await`. Call `install_async_managers(Model, engine)` to attach
+`Model._async_objects`. `Manager` also exposes the same `a*` helpers directly.
 
-<details>
-<summary>Filter</summary>
+For concurrent workloads use `ConnectionPool`:
 
 ```python
-from sqlsymphony_orm.queries import QueryBuilder
+from sqlsymphony_orm import ConnectionPool
 
-user = User(name='John')
-user2 = User(name='Bob')
-user3 = User(name='Ellie')
-session.add(user)
-session.add(user2)
-session.add(user3)
-session.commit()
-session.delete(user3)
-session.commit()
-session.update(model=user2, name='Anna')
-session.commit()
-
-print(session.filter(QueryBuilder().SELECT(*User._original_fields.keys()).FROM(User.table_name).WHERE(name='Anna')))
-print(session.get_all())
+with ConnectionPool(engine, max_size=5, timeout=5.0) as pool:
+    with pool.context() as connection:
+        connection.execute("SELECT COUNT(*) FROM task").fetchone()
 ```
 
-</details>
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-#### Model Style
-With this method, you create and manage models and objects through an instance of the model class:
+## Encrypted fields and password hashing
 
 ```python
-from sqlsymphony_orm.datatypes.fields import IntegerField, CharField, RealField, TextField, SlugField
-from sqlsymphony_orm.models.orm_models import Model
-from sqlsymphony_orm.database.manager import SQLiteMultiModelManager
+from sqlsymphony_orm import (
+    CharField,
+    EncryptedTextField,
+    Model,
+    configure,
+    hash_password,
+    verify_password,
+)
+from sqlsymphony_orm.security.crypto import KeyManager
+
+KeyManager.generate_key("app-key")
+KeyManager.set_default_key("app-key")
+
+engine = configure("sqlite:///secure.db")
 
 
-class BankAccount(Model):
-	__tablename__ = 'BankAccounts'
-	__database__ = 'bank.db'
-
-	id = IntegerField(primary_key=True)
-	name = TextField(null=False)
-	cash = RealField(null=False, default=0.0)
-
-	def __repr__(self):
-		return f'<BankAccount {self.pk}>'
+class Account(Model):
+    name = CharField(max_length=80, null=False)
+    api_secret = EncryptedTextField(null=True)
 
 
-account = BankAccount(name='John', cash=100.0)
-account2 = BankAccount(name='Bob', cash=100000000.0)
-account2.save()
-account2.commit()
-account.save()
-account.commit()
+Account.create_table()
+account = Account.objects.create(name="Alice", api_secret="sk-live-12345")
+print(Account.objects.get(pk=account.pk).api_secret)  # decrypted in Python
 
-cash = float(input('Enter sum: '))
-account.update(cash=account.cash + cash)
-account.commit()
-account2.update(cash=account2.cash - cash)
-account2.commit()
-
-print(account.cash, account2.cash)
-print(BankAccount.objects.fetch())
-print(BankAccount.objects.filter(name="Bob", first=True))
-
-BankAccount.objects.drop_table()
-
-mm_manager = SQLiteMultiModelManager('database.db')
-mm_manager.add_model(account)
-mm_manager.model_manager(account._model_name).create_table(account._table_name, account.get_formatted_sql_fields())
-mm_manager.model_manager(account._model_name).insert(account._table_name, account.get_formatted_sql_fields(), account.pk, account)
-mm_manager.model_manager(account._model_name).commit()
+digest = hash_password("correct horse", pepper="server-pepper")
+assert verify_password("correct horse", digest, pepper="server-pepper")
 ```
 
-##### Performing CRUD Operations
+`EncryptedField` uses AES-GCM by default and stores an envelope of
+`algorithm || key id || nonce || ciphertext`; values are decrypted on load and
+encrypted on save. `EncryptedTextField` stores base64-armored text,
+`EncryptedBinaryField` stores raw bytes for `BLOB` columns. `KeyManager`
+rotates keys by id, and `CipherSpec`/`FernetCipher` let you supply an explicit
+cipher. Password hashing uses Argon2id when `argon2-cffi` is installed and
+falls back to PBKDF2-SHA256 otherwise.
 
-<details>
-<summary>Drop table</summary>
-
-```python
-from sqlsymphony_orm.datatypes.fields import IntegerField, CharField, RealField, TextField, SlugField
-from sqlsymphony_orm.models.orm_models import Model
-
-
-class BankAccount(Model):
-	__tablename__ = 'BankAccounts'
-	__database__ = 'bank.db'
-
-	id = IntegerField(primary_key=True)
-	name = TextField(null=False)
-	cash = RealField(null=False, default=0.0)
-
-	def __repr__(self):
-		return f'<BankAccount {self.pk}>'
-
-
-account = BankAccount(name='John', cash=100.0)
-account2 = BankAccount(name='Bob', cash=100000000.0)
-account2.save()
-account2.commit()
-account.save()
-account.commit()
-
-cash = float(input('Enter sum: '))
-account.update(cash=account.cash + cash)
-account.commit()
-account2.update(cash=account2.cash - cash)
-account2.commit()
-
-print(account.cash, account2.cash)
-print(BankAccount.objects.fetch())
-print(BankAccount.objects.filter(name="Bob", first=True))
-
-BankAccount.objects.drop_table()
-```	
-
-</details>
-
-<details>
-<summary>Create a new record</summary>
+## Backups, integrity checks and WAL
 
 ```python
-user = User(name='Charlie')
-user.save()
-user.commit()
+from sqlsymphony_orm import backup_sqlite, enable_wal, integrity_check, restore_sqlite
+from sqlsymphony_orm.backup import database_size, quick_check, wal_checkpoint
 
-user2 = User(name='John')
-user2.save()
-user2.commit()
-
-print(user.objects.fetch())
+enable_wal(engine)
+backup = backup_sqlite(engine, "app.bak")  # VACUUM INTO with a file-copy fallback
+print(integrity_check(engine), quick_check(engine))
+print(wal_checkpoint(engine), database_size(engine))
+restore_sqlite(engine, backup)
 ```
 
-</details>
-
-<details>
-<summary>Update record</summary>
+## Full-text and vector search
 
 ```python
-user2 = User(name="Carl")
-user2.save()
-user2.commit()
+from sqlsymphony_orm import CharField, Model, TextField, VectorIndex
+from sqlsymphony_orm.search import FTS5Index
 
-user2.update(name="Bobby")
-user2.commit()
 
-print(user2.objects.fetch())
+class Article(Model):
+    title = CharField(max_length=120, null=False)
+    body = TextField(null=False)
+
+
+Article.create_table()
+article = Article.objects.create(title="SQL indexes", body="B-tree query planning")
+
+fts = FTS5Index(Article, columns=["title", "body"])
+fts.create()
+fts.insert(article)
+print([hit.title for hit in fts.search("indexes")])
+
+
+class Doc(Model):
+    name = CharField(max_length=80, null=False)
+    embedding = TextField(null=True)
+
+
+Doc.create_table()
+Doc.objects.create(name="cat", embedding=[1.0, 0.0, 0.0])
+index = VectorIndex(Doc, "embedding", dimensions=3)
+print([(doc.name, distance) for doc, distance in index.knn([1.0, 0.0, 0.0], k=3)])
 ```
 
-</details>
+FTS5 is SQLite-only. `VectorIndex` uses `sqlite-vec` on SQLite and pgvector on
+PostgreSQL when available, and otherwise falls back to an in-Python scan with
+Euclidean distance. `cosine_similarity` and `euclidean_distance` are exported
+as helpers.
 
-<details>
-<summary>Delete record</summary>
+## Pydantic, FastAPI and dataframe export
 
 ```python
-user = User(name="Charlie")
-user.save()
-user.commit()
+from sqlsymphony_orm import to_arrow_table, to_pandas, to_polars
+from sqlsymphony_orm.integration import dump_model, model_to_pydantic, validate_model_data
 
-user2 = User(name="Carl")
-user2.save()
-user2.commit()
+Schema = model_to_pydantic(Account)  # pydantic v2 model with from_attributes=True
+print(dump_model(account))
+print(validate_model_data(Account, {"id": 1, "name": "Bob"}))
 
-user3 = User(name="John")
-user3.save()
-user3.commit()
-
-user3.delete() # delete user3
-# OR
-user3.delete(field_name="name", field_value="Carl") # delete user2
-
-user3.commit()
-
-print(user.objects.fetch())
+rows = Account.objects.all()
+print(to_pandas(rows).shape, to_polars(rows).height, to_arrow_table(rows).num_rows)
 ```
 
-</details>
+`model_to_pydantic` maps ORM fields to Python annotations and can be used as a
+FastAPI response model. Exporters require the `ml` extra (`pandas`, `polars`,
+`pyarrow`) and import lazily.
 
-<details>
-<summary>Filter</summary>
+## Retrieval-augmented AI prompts
 
 ```python
-user = User(name="Charlie")
-user.save()
-user.commit()
+from sqlsymphony_orm import AgentHarness, EmbeddingClient, Model, TextField
 
-user2 = User(name="Carl")
-user2.save()
-user2.commit()
-
-user2.update(name="Bobby")
-user2.commit()
-
-user3 = User(name="John")
-user3.save()
-user3.commit()
-
-user3.delete()
-user3.commit()
-
-print(user.objects.fetch())
-print(user.objects.filter(name="Bobby"))
+harness = AgentHarness(Doc, "embedding", my_embedder, dimensions=384, top_k=3)
+harness.index_documents()
+prompt = harness.build_prompt("What is the refund policy?")
+answer = harness.answer("What is the refund policy?", llm=my_completion_fn)
 ```
 
-</details>
+`EmbeddingClient` is an abstract base; `OpenAIEmbeddingClient` and
+`LocalEmbeddingClient` (llama-cpp) are shipped, and any `prompt -> answer`
+callable can act as the LLM. Nothing is sent anywhere unless you pass a
+client.
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+## Offline-first sync
 
-## 🔧 Specifications
+```python
+from sqlsymphony_orm import SyncEngine
 
-![speed](https://github.com/alexeev-prog/SQLSymphony/raw/refs/heads/main/docs/img/speed.png)
+sync = SyncEngine(engine, client_id="device-a")
+sync.track(Task, task, "insert")
+changes = sync.push_changes()  # rows newer than a version cursor
+sync.export_mutations("mutations.json")
+conflicts = sync.pull(remote_changes, {"task": Task})
+```
 
-Database attractions speed top:
+Each row gets a monotonically increasing version in a `sync_log` table.
+`pull()` applies remote inserts/updates/deletes, records a conflict when the
+local version is newer, and resolves simultaneous edits with `keep_local`,
+`keep_remote` or the default last-write-wins handler.
 
-1. Raw SQL Query 
-2. Sessions Method
-3. Models Method
+## Performance and observability
 
-### Session Specification
-Session Models are a new, recommended way to work with models and the database. This method is suitable for more complex projects. If you have a light project, it is better to use <a href='#model-specification'>regular Models</a>.
+```python
+from sqlsymphony_orm import N1Detector, SQLSymphonyTracer
+from sqlsymphony_orm.performance.cache import InMemoryCache
 
-#### SessionModel
-A class of database model.
+with N1Detector(min_queries=5).observe(engine):
+    for book in Book.objects.select_related("author").all():
+        print(book.author.name)  # one query instead of N+1
 
-##### Self Variables
-SessionModel has some global variables that are needed to configure database fields:
+print(Book.objects.filter(author=author).explain())
 
- + `__tablename__` - table name
- + `_ids` - the value from which the primary key calculation begins
+cache = InMemoryCache(max_size=1000, ttl=60)
+cache.set("authors", list(Author.objects.values_list("name", flat=True)))
 
-The session model also has the following parameters, which are set at the stage of creating a class object:
+tracer = SQLSymphonyTracer(engine)
+tracer.install()  # spans via opentelemetry-api when configured
+...
+tracer.uninstall()
+```
 
- + `table_name` - same as `__tablename__`
- + `model_name` - class model name. if `__tablename__` or `__database__` are None, then their value is changed to the class model name.
- + `_original_fields` - dictionary with original fields. The dictionary looks like this: `'<field name>'='<field class>'`
- + `fields` - fields dictionary.
- + `unique_id` - an UUID4 of instance.
- + `_hooks` - a pre-action simple hooks dictionary.
- + `_last_action` - dictionary storing the last action.
+`select_related("author")` and nested paths like `"book__author"` load forward
+foreign keys in batched queries. `N1Detector` warns on repeated single-row
+lookups; `explain()` returns the SQLite/PG plan; the tracer is a no-op when
+OpenTelemetry is absent.
 
-##### Methods
-Session Model has some methods and functions for interactions with database:
+## Schema autogeneration and the CLI
 
- + `pk` (property) - a primary key value.
- + `view_table_info()` - print beautiful table with some info about model.
- + `get_formatted_sql_fields(skip_primary_key: bool = False)` - return an dictionary with formatted fields for sql query (ex. insert)
- + `_class_get_formatted_sql_fields(skip_primary_key: bool = False)` - return an dictionary with formatted fields for sql query (class method)
+```python
+from sqlsymphony_orm import AutogenMigrations
 
-#### Session
-A class for session.
+migrations = AutogenMigrations(engine, migrations_dir="migrations")
+path = migrations.write(MyModel)  # None when the schema matches
+migrations.apply(path)
+print(migrations.status())
+```
 
-##### Self Variables
-Session has some global variables that are needed to configure database:
+The CLI wraps the same flow:
 
- + `database_file` - filepath to database
- + `models` - dictionary with saved models.
- + `manager` - main database manager.
- + `audit_manager` - audit manager instance.
+```bash
+sqlsymphony --version
+sqlsymphony init --database sqlite:///app.db --project
+sqlsymphony makemigrations models.py
+sqlsymphony migrate
+sqlsymphony shell --models models.py
+sqlsymphony inspect user
+```
 
-##### Methods
-Session has some methods and functions for interactions with database:
+`makemigrations` diffs models against the live schema (reflected from
+`PRAGMA table_info` or `information_schema`) and writes JSON migration files;
+`migrate` applies them in order and records them in `migrations/applied.json`.
+Alterations that cannot be expressed safely (type changes) are emitted as
+manual comments unless `recreate_on_alter=True`.
 
- + `get_all()` - get all added models.
- + `get_all_by_model(self, needed_model: SessionModel)` - get all saved models by model type.
- + `drop_table(self, table_name: str)` - drop table.
- + `filter(self, query: 'QueryBuilder', first: bool=False)` - filter and get models by query.
- + `update(self, model: SessionModel, **kwargs)` - update model.
- + `add(self, model: SessionModel, ignore: bool=False)` - add (with `OR IGNORE` sql prefix if ignore is True) new model.
- + `delete(self, model: SessionModel)` - delete model.
- + `commit()` - commit changes.
- + `close()` - close connection.
- + `reconnect()` - reconnect to database.
+## Project layout
 
-### Model Specification
-The Model class is needed to create a model. It acts as an element in the database and allows, through the objects subclass, to manage other objects of the class through the object.
+```
+src/sqlsymphony_orm/
+├── ai/              embedding clients and the retrieval harness
+├── async_orm/       thread-pool async engine, manager and queryset
+├── datatypes/       fields, indexes and constraints
+├── database/        URLs, engines, connectors, dialects, schema builder, managers
+├── models/          model metaclass, managers, query sets, relations, sessions
+├── migrations/      JSON-backed additive migrations and schema autogeneration
+├── performance/     LRU/TTL cache and N+1 detection
+├── security/        cipher, encrypted fields, password hashing
+├── utils/           auditing and slugs
+├── backup.py        SQLite backups, integrity checks and WAL helpers
+├── cli.py           init / makemigrations / migrate / shell / inspect
+├── exporters.py     pandas, polars and pyarrow export
+├── integration.py   pydantic schemas and validation
+├── pool.py          connection pool
+├── search.py        FTS5 full-text search
+├── sync.py          offline-first replication log
+├── tracing.py       OpenTelemetry spans
+└── vectors.py       vector KNN search
+```
 
-#### Self Variables
-Model has some global variables that are needed to configure database fields:
+Design notes:
 
- + `__tablename__` - table name
- + `__database__` - database filepath
- + `__type__` - type of database. Default: `ModelManagerType.SQLITE3`.
- + `_ids` - the value from which the primary key calculation begins
+- `Dialect` owns identifier quoting, placeholders, type mapping and DDL details;
+- `Connection` translates driver errors and implements nested transactions;
+- `Engine` parses URLs, lazily opens a connection and caches engines by URL;
+- `AsyncEngine` delegates to the same `Engine` through a thread pool;
+- `SchemaBuilder` turns model metadata into `CREATE TABLE`/index statements;
+- `ModelMeta` collects fields, indexes, constraints and reverse relations;
+- `Manager`/`QuerySet` compile parameterized SQL; values are never interpolated.
 
-The model also has the following parameters, which are set at the stage of creating a class object:
+## Development
 
- + `table_name` - same as `__tablename__`
- + `database_name` - same as `__database_name__`
- + `model_name` - class model name. if `__tablename__` or `__database__` are None, then their value is changed to the class model name.
- + `_original_fields` - dictionary with original fields. The dictionary looks like this: `'<field name>'='<field class>'`
- + `objects` - an `ModelManager` instance. Example, if `__type__` is `ModelManagerType.SQLITE3`, `SQLiteModelManager`.
- + `fields` - fields dictionary.
- + `_hooks` - a pre-action simple hooks dictionary.
- + `audit_manager` - an audit manager instance.
- + `unique_id` - an UUID4 of instance.
- + `_last_action` - dictionary storing the last action.
+The project uses uv for environment and lockfile management:
 
-#### Methods
-Model has some methods and functions for interactions with database:
+```bash
+uv sync
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy src
+uv run pytest
+```
 
- + `pk` (property) - a primary key value.
- + `commit()` - method for commit changes to database.
- + `get_audit_history()` - return audit history list.
- + `view_table_info()` - print beautiful table with some info about model
- + `add_hook(before_action: str, func: Callable, func_args: tuple = ())` - add a hook.
- + `save(ignore: bool = False)` - insert model to database.
- + `update(**kwargs)` - update any value of model.
- + `delete(field_name: str = None, field_value: Any = None)` - delete self model or delete model by field name and value.
- + `rollback_last_action()` - revert last changes (one action)
- + `get_formatted_sql_fields(skip_primary_key: bool = False)` - return an dictionary with formatted fields for sql query (ex. insert)
- + `_class_get_formatted_sql_fields(skip_primary_key: bool = False)` - return an dictionary with formatted fields for sql query (class method)
+Full test run with the coverage gate:
 
-#### Objects Instance
-Below you can see the methods belonging to the objects instance. Through it you can manage this and other instances of the model:
+```bash
+uv run pytest --cov=sqlsymphony_orm --cov-report=term-missing
+```
 
- + `objects.drop_table(table_name: str=None)` - drop table. If table_name is None, drop current model table, if table_name is not None, drop table by name.
- + `insert(table_name: str, formatted_fields: dict, pk: int, model_class: 'Model', ignore: bool = False)` - insert fields by model.
- + `update(table_name: str, key: str, orig_field: str, new_value: str)` - update element in database.
- + `filter(first: bool=False, *args, **kwargs)` - filter and get model by kwargs.
- + `commit()` - commit changes.
- + `create_table(table_name: str, fields: dict)` - create table.
- + `delete(table_name: str, field_name: str, field_value: Any)` - delete element from database.
- + `fetch()` - fetch last query and return fetched result.
+The `pyproject.toml` enforces `fail_under = 100`; the suite covers the ORM,
+both optional drivers (through fakes), migrations, hashing, caching, auditing,
+slug generation and the public API.
 
-### SQLiteModelManager
-This class describes a sqlite db manager.
+Run the examples:
 
-#### Self variables
-SQLite model manager has some global variables that are needed to configure management process and database connection:
+```bash
+uv run python examples/01_sqlite_quickstart.py
+uv run python examples/02_relations.py
+uv run python examples/03_transactions.py
+uv run python examples/04_sessions_and_migrations.py
+uv run python examples/07_hashing_and_slugs.py
+uv run python examples/08_async_and_pool.py
+uv run python examples/09_security.py
+uv run python examples/10_backup_and_wal.py
+uv run python examples/11_search_and_vectors.py
+uv run python examples/12_integration_and_export.py
+uv run python examples/13_ai_harness.py
+uv run python examples/14_offline_sync.py
+uv run python examples/15_performance.py
+uv run python examples/16_autogen_migrations.py
+```
 
- + `model_class` - main model class instance.
- + `_model_fields` - original fields of model.
- + `q` - basic `QueryBuilder` instance for fetch.
- + `_connector` - database connector.
+PostgreSQL/MySQL examples require a running server and a URL:
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+```bash
+uv sync --extra all
+export SQLSYMPHONY_POSTGRES_URL='postgresql://user:password@localhost:5432/app'
+uv run python examples/05_postgresql.py
+```
 
-## 💬 Support
-If you encounter any issues or have questions about SqlSymphony, please:
+## Compatibility
 
-- Check the [documentation](https://alexeev-prog.github.io/SQLSymphony) for answers
-- Open an [issue on GitHub](https://github.com/alexeev-prog/SQLSymphony/issues/new)
-- Reach out to the project maintainers via the [mailing list](mailto:alexeev.dev@mail.ru)
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-## 🤝 Contributing
-We welcome contributions from the community! If you'd like to help improve SqlSymphony, please check out the [contributing guidelines](https://github.com/alexeev-prog/SqlSymphony/blob/main/CONTRIBUTING.md) to get started.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-## 🔮 Roadmap
-Our future goals for SQLSymphony include:
-
-- 📚 Expanding support for more SQLite3 features
-- 🚀 Improving performance through further optimizations
-- ✅ Enhancing the testing suite and code coverage
-- 🌍 Translating the documentation to multiple languages
-- 🔧 Implementing advanced querying capabilities
-- 🚀 Add asynchronous operation mode
-- ☑️ Add more fields
-- ⌨️ Create ForeignKey field
-- ⌨️ Create RelationShip
-- 🖇️ Create more query-get methods
-- ✈️ Create examples for flask, fastapi
-- 🌐 Create software for remote connection to SQLSymphony Database
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+- Python 3.12 and 3.13.
+- SQLite via the standard library.
+- PostgreSQL via `psycopg` (psycopg 3) or `psycopg2`.
+- MySQL/MariaDB via `pymysql`.
+- `SQLiteSession` and `SessionModel` are compatibility APIs; new code should
+  prefer `Model` + `Engine`.
+- The old `DatabaseSession`, `SQLiteModelManager`, `MultiManager` and
+  `QueryBuilder` entry points remain importable.
 
 ## License
-Distributed under the GNU GPL v3 License. See [LICENSE](https://github.com/alexeev-prog/SQLSymphony/blob/main/LICENSE) for more information.
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+GNU GPL v3 or later. See [LICENSE](LICENSE).

@@ -161,11 +161,17 @@ cython_debug/
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 
-sqlsymphony-orm/dist/
-sqlsymphony-orm/*.db
-sqlsymphony-orm/*.lock
-sqlsymphony-orm/format-code.py
-sqlsymphony-orm/main.py
-sqlsymphony-orm/spacetabs.sh
 .idea/
-sqlsymphony-orm/.idea
+
+# uv / pytest / coverage
+.venv/
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.db
+*.db-journal
+*.sqlite3
+__pycache__/
