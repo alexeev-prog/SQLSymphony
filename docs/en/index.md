@@ -8,7 +8,13 @@ for SQLite, PostgreSQL and MySQL/MariaDB.
 - [README](../../README.md) — installation, quickstart, querying, relations,
   indexes, transactions and migrations.
 - [Examples](../../examples/README.md) — runnable SQLite, PostgreSQL, MySQL,
-  transaction, session and hashing examples.
+  transaction, session, security, search and AI examples.
+- [AI and retrieval](ai.md) — embedding clients, vector search, the RAG
+  harness, chunking and prompt control.
+- [RAG knowledge-base tutorial](tutorials/rag-knowledge-base.md) — build a
+  cited Q&A system step by step.
+- [Embedding providers tutorial](tutorials/embeddings-providers.md) — offline,
+  OpenAI and local models, batching, caching and migration.
 - [Changelog](../../CHANGELOG.md) — release notes.
 
 ## Backends
@@ -42,3 +48,9 @@ User.objects.create(name="Alice")
 - `Engine.transaction()` — atomic blocks with nested savepoints.
 - `SQLiteSession`, `SQLiteMigrationManager` — compatibility session and
   migrations.
+- `AsyncEngine`, `AsyncManager`, `ConnectionPool` — async CRUD and pooling.
+- `EncryptedField`, `hash_password` — encryption and password hashing.
+- `FTS5Index`, `VectorIndex` — full-text and vector search.
+- `EmbeddingClient`, `AgentHarness` — embeddings and retrieval-augmented prompts.
+- `SyncEngine`, `AutogenMigrations`, `sqlsymphony` CLI — replication,
+  schema diffs and command-line workflow.

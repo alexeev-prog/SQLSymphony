@@ -49,8 +49,9 @@ print(User.objects.filter(age__gte=18).order_by("-age").values_list("name", flat
 - **Operational tools.** Connection pooling, encrypted fields, password
   hashing, SQLite backups and WAL, integrity checks and a connection-free
   schema-diff migration autogenerator.
-- **Search and AI helpers.** FTS5 full-text search, vector KNN search,
-  retrieval-augmented prompts and dataframe export.
+- **Search and AI helpers.** FTS5 full-text search, L2/cosine vector search,
+  offline/OpenAI/local embeddings with caching, chunked retrieval-augmented
+  prompts with citations, and dataframe export.
 - **Observability.** `select_related` eager loading, N+1 detection,
   `EXPLAIN` plans, an LRU/TTL cache and OpenTelemetry tracing.
 - **100% test coverage.** Every source line is exercised by the test suite,
@@ -541,21 +542,41 @@ print(to_pandas(rows).shape, to_polars(rows).height, to_arrow_table(rows).num_ro
 FastAPI response model. Exporters require the `ml` extra (`pandas`, `polars`,
 `pyarrow`) and import lazily.
 
-## Retrieval-augmented AI prompts
+## Retrieval-augmented AI pipeline
 
 ```python
-from sqlsymphony_orm import AgentHarness, EmbeddingClient, Model, TextField
+from sqlsymphony_orm import AgentHarness, HashingEmbeddingClient, Model, TextField
 
-harness = AgentHarness(Doc, "embedding", my_embedder, dimensions=384, top_k=3)
+
+class Doc(Model):
+    text = TextField(null=False)
+    embedding = TextField(null=True)
+
+
+harness = AgentHarness(Doc, "embedding", HashingEmbeddingClient(256), top_k=3)
 harness.index_documents()
-prompt = harness.build_prompt("What is the refund policy?")
-answer = harness.answer("What is the refund policy?", llm=my_completion_fn)
+
+result = harness.answer_with_sources("What is the refund policy?", llm=my_completion_fn)
+print(result.text)
+for number, source in enumerate(result.sources, start=1):
+    print(f"[{number}] {source.text} (score={source.score:.3f})")
 ```
 
-`EmbeddingClient` is an abstract base; `OpenAIEmbeddingClient` and
-`LocalEmbeddingClient` (llama-cpp) are shipped, and any `prompt -> answer`
-callable can act as the LLM. Nothing is sent anywhere unless you pass a
-client.
+Embeddings come from any `EmbeddingClient`: `HashingEmbeddingClient`
+(offline and deterministic), `OpenAIEmbeddingClient` (batches, retries,
+optional dimensions) or `LocalEmbeddingClient` (sentence-transformers or
+llama-cpp).  Wrap one in `CachedEmbeddingClient` to avoid recomputing
+unchanged texts.  `chunk_text()` splits long documents for a per-chunk table,
+`context_columns` selects what enters the prompt, and
+`prompt_template`/`max_context_chars` control the token budget.
+`VectorIndex` supports the `l2` and `cosine` metrics, batched `add_many()`,
+`remove()` and reports its active `backend`.
+
+Further reading:
+
+- [AI and retrieval guide](docs/en/ai.md);
+- [RAG knowledge-base tutorial](docs/en/tutorials/rag-knowledge-base.md);
+- [Embedding providers tutorial](docs/en/tutorials/embeddings-providers.md).
 
 ## Offline-first sync
 
@@ -701,6 +722,9 @@ uv run python examples/13_ai_harness.py
 uv run python examples/14_offline_sync.py
 uv run python examples/15_performance.py
 uv run python examples/16_autogen_migrations.py
+uv run python examples/17_embeddings_providers.py
+uv run python examples/18_rag_chunking.py
+uv run python examples/19_semantic_search.py
 ```
 
 PostgreSQL/MySQL examples require a running server and a URL:

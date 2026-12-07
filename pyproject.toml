@@ -42,6 +42,8 @@ mysql = ["pymysql>=1.1"]
 security = ["cryptography>=43", "argon2-cffi>=23"]
 ml = ["pandas>=2.2", "pyarrow>=17", "polars>=1.0", "pydantic>=2.9"]
 ai = ["openai>=1.40", "llama-cpp-python>=0.3"]
+ai-local = ["sentence-transformers>=3.0"]
+vectors = ["sqlite-vec>=0.1.6"]
 all = [
     "psycopg[binary]>=3.2",
     "pymysql>=1.1",

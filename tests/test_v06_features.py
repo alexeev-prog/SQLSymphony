@@ -22,8 +22,16 @@ from sqlsymphony_orm import (
     configure,
     get_default_engine,
 )
-from sqlsymphony_orm.ai import AgentHarness, LocalEmbeddingClient, OpenAIEmbeddingClient
-from sqlsymphony_orm.ai.embeddings import EmbeddingClient
+from sqlsymphony_orm.ai import (
+    AgentHarness,
+    CachedEmbeddingClient,
+    EmbeddingClient,
+    HashingEmbeddingClient,
+    LocalEmbeddingClient,
+    OpenAIEmbeddingClient,
+    Retrieved,
+    chunk_text,
+)
 from sqlsymphony_orm.backup import (
     backup_sqlite,
     database_size,
@@ -1171,6 +1179,7 @@ def test_vectors_sqlite_vec_loaded(sqlite_engine) -> None:
     try:
         index = VectorIndex(Doc, "embedding", dimensions=3)
         assert index._vec_loaded is True
+        assert index.backend == "sqlite-vec"
         knn = index.knn([1.0, 0.0, 0.0], k=1)
         # native path falls back to scanning because vectors are stored as JSON
         assert knn and knn[0][0].name == "red"
@@ -1887,3 +1896,461 @@ def test_encryption_edge_cases() -> None:
     payload = EncryptedPayload(f_field._token_bytes(_sk(42)[0]), "edge", "aes-gcm")
     assert f_field.to_python(payload) == 42
     assert f_field.to_python(None) is None
+
+
+# --------------------------------------------------------------------------- #
+# AI: embeddings, vector metrics and the RAG harness
+# --------------------------------------------------------------------------- #
+class CountingEmbedder(EmbeddingClient):
+    """Deterministic client that records every embed call."""
+
+    def __init__(self, dimensions: int = 2, *, short: bool = False) -> None:
+        self.dimensions = dimensions
+        self.short = short
+        self.calls: list[str] = []
+
+    def embed(self, text: str) -> list[float]:
+        self.calls.append(text)
+        return [float(len(text)), 1.0]
+
+    def embed_many(self, texts: list[str]) -> list[list[float]]:
+        self.calls.extend(texts)
+        if self.short:
+            return [[1.0, 0.0]]
+        return [[float(len(text)), 1.0] for text in texts]
+
+
+def test_hashing_embedding_client() -> None:
+    from sqlsymphony_orm.ai import l2_normalize
+
+    with pytest.raises(ValueError):
+        HashingEmbeddingClient(0)
+    client = HashingEmbeddingClient(16)
+    first = client.embed("refund policy")
+    assert first == client.embed("refund policy")
+    assert len(first) == 16
+    assert client.dimensions == 16
+    assert client.embed("") == [0.0] * 16
+    assert client.embed_many([]) == []
+    batch = client.embed_many(["refund policy", "shipping"])
+    assert batch[0] == first
+    assert batch[1] != first
+    assert abs(sum(value * value for value in first) ** 0.5 - 1.0) < 1e-9
+
+    raw = HashingEmbeddingClient(3, normalize=False).embed(
+        "alpha beta gamma delta epsilon zeta eta theta"
+    )
+    assert max(abs(value) for value in raw) >= 2.0
+    assert HashingEmbeddingClient(8).embed("Привет мир") != [0.0] * 8
+    assert l2_normalize([0.0, 0.0]) == [0.0, 0.0]
+    assert l2_normalize([3.0, 4.0]) == [0.6, 0.8]
+
+
+def test_cached_embedding_client() -> None:
+    inner = CountingEmbedder(2)
+    cached = CachedEmbeddingClient(inner, max_size=4, ttl=60)
+    assert cached.dimensions == 2
+    first = cached.embed("abc")
+    assert cached.embed("abc") == first
+    assert inner.calls == ["abc"]
+    assert cached.stats() == {"hits": 1, "misses": 1, "size": 1}
+
+    output = cached.embed_many(["abc", "abcd", "abc"])
+    assert output[0] == first
+    assert output[2] == first
+    assert inner.calls == ["abc", "abcd"]
+    assert cached.stats() == {"hits": 3, "misses": 2, "size": 2}
+
+    cached.clear()
+    assert cached.stats() == {"hits": 0, "misses": 0, "size": 0}
+    assert cached.embed_many([]) == []
+
+    short = CachedEmbeddingClient(CountingEmbedder(2, short=True))
+    with pytest.raises(ValueError):
+        short.embed_many(["a", "b"])
+
+
+def test_openai_embedding_batching_and_retries() -> None:
+    import importlib
+    import sys
+    import types
+
+    class FakeItem:
+        def __init__(self, index: int, embedding: list[float]) -> None:
+            self.index = index
+            self.embedding = embedding
+
+    class FakeAPI:
+        def __init__(self) -> None:
+            self.calls: list[dict[str, Any]] = []
+            self.failures = 0
+            self.missing = False
+
+        def create(self, *, model: str, input: Any, **kwargs: Any) -> Any:
+            items = list(input) if isinstance(input, list) else [input]
+            self.calls.append({"model": model, "input": input, "kwargs": kwargs})
+            if self.failures:
+                self.failures -= 1
+                raise RuntimeError("transient failure")
+            data = [FakeItem(index, [1.0, 1.0]) for index in range(len(items))]
+            if self.missing and len(items) > 1:
+                data = data[1:]
+            return types.SimpleNamespace(data=data)
+
+    api = FakeAPI()
+    created: list[dict[str, Any]] = []
+
+    class FakeOpenAI:
+        def __init__(self, **kwargs: Any) -> None:
+            created.append(kwargs)
+            self.embeddings = api
+
+    fake_module = types.ModuleType("openai")
+    fake_module.OpenAI = FakeOpenAI  # type: ignore[attr-defined]
+    sys.modules["openai"] = fake_module
+    importlib.invalidate_caches()
+    try:
+        client = OpenAIEmbeddingClient(
+            "m",
+            api_key="k",
+            api_base="http://x",
+            timeout=5.0,
+            dimensions=3,
+            batch_size=2,
+            normalize=True,
+            max_retries=2,
+            retry_delay=0.0,
+        )
+        api.failures = 1
+        vectors = client.embed_many(["a", "b", "c", "d", "e"])
+        assert len(vectors) == 5
+        assert vectors[0] == pytest.approx([2**-0.5, 2**-0.5])
+        assert [len(call["input"]) for call in api.calls] == [2, 2, 2, 1]
+        assert api.calls[0]["kwargs"]["dimensions"] == 3
+        assert created[0] == {"api_key": "k", "base_url": "http://x", "timeout": 5.0}
+
+        api.calls.clear()
+        assert client.embed("hello") == pytest.approx([2**-0.5, 2**-0.5])
+        assert api.calls[0]["input"] == "hello"
+
+        api.calls.clear()
+        assert client.embed_many([]) == []
+        assert api.calls == []
+
+        api.missing = True
+        broken = OpenAIEmbeddingClient("m", batch_size=4)
+        with pytest.raises(ValueError):
+            broken.embed_many(["a", "b"])
+        api.missing = False
+
+        api.failures = 5
+        exhausted = OpenAIEmbeddingClient("m", max_retries=1, retry_delay=0.0)
+        with pytest.raises(RuntimeError):
+            exhausted.embed("x")
+
+        with pytest.raises(ValueError):
+            OpenAIEmbeddingClient(batch_size=0)
+        with pytest.raises(ValueError):
+            OpenAIEmbeddingClient(max_retries=-1)
+    finally:
+        sys.modules.pop("openai", None)
+        importlib.invalidate_caches()
+
+
+def test_local_embedding_options() -> None:
+    import importlib
+    import sys
+    import types
+
+    llama_instances: list[Any] = []
+    st_instances: list[Any] = []
+
+    class FakeLlama:
+        def __init__(self, **kwargs: Any) -> None:
+            self.kwargs = kwargs
+            llama_instances.append(self)
+
+        def create_embedding(self, text: str) -> dict[str, Any]:
+            return {"data": [{"embedding": [1.0, 2.0]}]}
+
+    class FakeST:
+        def __init__(self, model: str, **kwargs: Any) -> None:
+            self.model = model
+            self.kwargs = kwargs
+            self.calls: list[tuple[list[str], dict[str, Any]]] = []
+            st_instances.append(self)
+
+        def encode(self, texts: list[str], **kwargs: Any) -> list[list[float]]:
+            self.calls.append((list(texts), kwargs))
+            return [[float(len(text))] for text in texts]
+
+    sys.modules["llama_cpp"] = types.ModuleType("llama_cpp")
+    sys.modules["llama_cpp"].Llama = FakeLlama  # type: ignore[attr-defined]
+    sys.modules["sentence_transformers"] = types.ModuleType("sentence_transformers")
+    sys.modules["sentence_transformers"].SentenceTransformer = FakeST  # type: ignore[attr-defined]
+    importlib.invalidate_caches()
+    try:
+        empty = LocalEmbeddingClient("m.bin", backend="llama", dimensions=2)
+        assert empty.embed_many([]) == []
+        assert empty._model is None
+
+        llama = LocalEmbeddingClient(
+            "m.bin", backend="llama", dimensions=2, normalize=True, n_ctx=16
+        )
+        assert llama.dimensions == 2
+        assert llama.embed("hello") == [1.0, 2.0]
+        assert llama_instances[0].kwargs["n_ctx"] == 16
+        assert "dimensions" not in llama_instances[0].kwargs
+        assert "normalize" not in llama_instances[0].kwargs
+
+        st = LocalEmbeddingClient(
+            "st-model",
+            backend="st",
+            dimensions=4,
+            normalize=False,
+            batch_size=8,
+            device="cpu",
+        )
+        assert st.embed_many(["a", "bb"]) == [[1.0], [2.0]]
+        assert st_instances[0].kwargs == {"device": "cpu"}
+        assert st_instances[0].calls[0][1] == {"normalize_embeddings": False, "batch_size": 8}
+
+        default_st = LocalEmbeddingClient("st-model", device="cpu")
+        assert default_st.embed("aa") == [2.0]
+        assert st_instances[1].calls[0][1] == {"normalize_embeddings": True}
+    finally:
+        sys.modules.pop("llama_cpp", None)
+        sys.modules.pop("sentence_transformers", None)
+        importlib.invalidate_caches()
+
+
+def test_vector_metrics_and_bulk(sqlite_engine) -> None:
+    class Doc(Model):
+        name = CharField()
+        embedding = TextField()
+
+    Doc.create_table()
+    index = VectorIndex(Doc, "embedding", dimensions=2, metric="cosine")
+    red = Doc.objects.create(name="red", embedding=[1.0, 0.0])
+    Doc.objects.create(name="green", embedding=[0.0, 1.0])
+
+    hits = index.knn([1.0, 0.0], k=2)
+    assert hits[0][0].pk == red.pk
+    assert hits[0][1] == pytest.approx(0.0)
+    assert hits[0][1] < hits[1][1]
+
+    with pytest.raises(ValueError):
+        VectorIndex(Doc, "embedding", dimensions=0)
+    with pytest.raises(ValueError):
+        VectorIndex(Doc, "embedding", dimensions=2, metric="ip")
+    with pytest.raises(ValueError):
+        index.knn([1.0], k=1)
+    with pytest.raises(ValueError):
+        index.knn([1.0, 0.0], k=0)
+
+    blue = Doc.objects.create(name="blue")
+    purple = Doc.objects.create(name="purple")
+    blue.embedding = [0.0, 1.0]
+    purple.embedding = [1.0, 1.0]
+    assert index.add_many([blue, purple, Doc(name="empty")]) == 2
+    assert json.loads(blue.embedding) == [0.0, 1.0]
+    assert json.loads(Doc.objects.get(pk=blue.pk).embedding) == [0.0, 1.0]
+    assert index.add_many([]) == 0
+
+    index.remove(blue)
+    assert Doc.objects.get(pk=blue.pk).embedding is None
+    with pytest.raises(ValueError):
+        index.remove(Doc(name="unsaved"))
+
+    assert index.backend == "scan"
+    assert index.create_extension() is False
+
+    class OtherEngine:
+        parsed = type("P", (), {"scheme": "mysql"})()
+        dialect = sqlite_engine.dialect
+
+    other = VectorIndex(Doc, "embedding", engine=OtherEngine(), dimensions=2)  # type: ignore[arg-type]
+    assert other.backend == "scan"
+    assert other.create_extension() is False
+
+
+def test_vectors_pg_cosine(sqlite_engine) -> None:
+    class Doc(Model):
+        name = CharField()
+        embedding = TextField()
+
+    Doc.create_table()
+    red = Doc.objects.create(name="red", embedding=[1.0, 0.0])
+
+    class FakePgEngine:
+        parsed = type("P", (), {"scheme": "postgresql"})()
+
+        def __init__(self, real, rows):  # type: ignore[no-untyped-def]
+            self._real = real
+            self._rows = rows
+            self.executed: list[str] = []
+            self.dialect = real.dialect
+
+        def execute(self, sql, params=None):  # type: ignore[no-untyped-def]
+            self.executed.append(sql)
+            if self._rows is not None and "<=>" in sql:
+
+                class _C:
+                    def __init__(self, rows):  # type: ignore[no-untyped-def]
+                        self._rows = rows
+
+                    def fetchall(self):  # type: ignore[no-untyped-def]
+                        return self._rows
+
+                return _C(self._rows)
+            return self._real.execute(sql, params if params is not None else ())
+
+        def fetchall(self, sql, params=()):  # type: ignore[no-untyped-def]
+            return self._real.fetchall(sql, params)
+
+    fake = FakePgEngine(sqlite_engine, rows=[(red.pk,)])
+    pg = VectorIndex(Doc, "embedding", engine=fake, dimensions=2, metric="cosine")  # type: ignore[arg-type]
+    hits = pg.knn([1.0, 0.0], k=1)
+    assert any("<=>" in sql for sql in fake.executed)
+    assert pg.backend == "pgvector"
+    assert hits[0][0].pk == red.pk
+    assert hits[0][1] == pytest.approx(0.0)
+
+    def exec_extension(sql, params=None):  # type: ignore[no-untyped-def]
+        fake.executed.append(sql)
+        return type("C", (), {"fetchall": lambda self: []})()
+
+    fake.execute = exec_extension  # type: ignore[method-assign]
+    assert pg.create_extension() is True
+    assert any("CREATE EXTENSION" in sql for sql in fake.executed)
+
+
+def test_chunk_text() -> None:
+    with pytest.raises(ValueError):
+        chunk_text("x", chunk_size=0)
+    with pytest.raises(ValueError):
+        chunk_text("x", overlap=-1)
+    with pytest.raises(ValueError):
+        chunk_text("x", chunk_size=5, overlap=5)
+    assert chunk_text("") == []
+    assert chunk_text("one") == ["one"]
+    chunks = chunk_text("one two three four five six", chunk_size=10, overlap=4)
+    assert chunks == ["one two", "two three", "four five", "five six"]
+    assert all(len(chunk) <= 10 for chunk in chunks)
+    no_overlap = chunk_text("one two three four", chunk_size=8, overlap=0)
+    assert no_overlap == ["one two", "three", "four"]
+
+
+def test_harness_retrieval_and_sources(sqlite_engine) -> None:
+    class Doc(Model):
+        title = CharField()
+        text = TextField()
+        embedding = TextField()
+
+    Doc.create_table()
+    Doc.objects.create(title="refund", text="Refund policy: 30 days")
+    Doc.objects.create(title="shipping", text="Shipping takes two days")
+    blank = Doc.objects.create(title="blank")
+
+    harness = AgentHarness(Doc, "embedding", HashingEmbeddingClient(32), top_k=2)
+    assert harness.vector_index.dimensions == 32
+    assert harness.index_documents() == 3
+    assert harness.index_documents(only_missing=True) == 0
+    assert harness.index_documents([]) == 0
+    assert harness.text_for(blank) == "blank"
+
+    hits = harness.retrieve("refund")
+    assert hits and isinstance(hits[0], Retrieved)
+    assert "refund" in hits[0].text.lower()
+    assert "embedding" not in hits[0].text
+
+    pairs = harness.similar("refund", k=1)
+    assert len(pairs) == 1
+    assert pairs[0][0].title == "refund"
+
+    prompt = harness.build_prompt("refund?")
+    assert "[1]" in prompt
+    assert "QUESTION: refund?" in prompt
+
+    result = harness.answer_with_sources("refund?", llm=lambda _: "30 days")
+    assert result.text == "30 days"
+    assert result.sources
+    assert result.prompt.startswith("Answer the question")
+    assert harness.answer("refund?", llm=lambda _: "ok") == "ok"
+
+    extra = Doc.objects.create(title="extra", text="extra note")
+    assert harness.index_documents([extra]) == 1
+
+    Doc.objects.delete()
+    assert "(no relevant context found)" in harness.build_prompt("anything")
+
+
+def test_harness_prompt_controls(sqlite_engine) -> None:
+    class Doc(Model):
+        text = TextField()
+        embedding = TextField()
+
+    Doc.create_table()
+    Doc.objects.bulk_create([Doc(text="a" * 40), Doc(text="b" * 40)])
+
+    harness = AgentHarness(
+        Doc,
+        "embedding",
+        HashingEmbeddingClient(16),
+        top_k=2,
+        context_columns=["text"],
+        prompt_template="Q={question}\nC={context}",
+        max_context_chars=30,
+    )
+    assert harness.index_documents() == 2
+    prompt = harness.build_prompt("hello")
+    assert prompt.startswith("Q=hello")
+    context = prompt.split("C=", 1)[1]
+    assert context.startswith("[1] a")
+    assert len(context) <= 30
+    assert "[2]" not in context
+
+    default_harness = AgentHarness(Doc, "embedding", HashingEmbeddingClient(16), top_k=1)
+    assert "CONTEXT:" in default_harness.build_prompt("hello")
+
+
+def test_harness_validation_errors(sqlite_engine) -> None:
+    class Doc(Model):
+        text = TextField()
+        embedding = TextField()
+
+    Doc.create_table()
+    embedder = HashingEmbeddingClient(4)
+
+    class NoDimensions(EmbeddingClient):
+        def embed(self, text: str) -> list[float]:
+            return [0.0]
+
+        def embed_many(self, texts: list[str]) -> list[list[float]]:
+            return [[0.0] for _ in texts]
+
+    with pytest.raises(ValueError):
+        AgentHarness(Doc, "missing", embedder, dimensions=4)
+    with pytest.raises(ValueError):
+        AgentHarness(Doc, "embedding", NoDimensions())
+    with pytest.raises(ValueError):
+        AgentHarness(Doc, "embedding", embedder, dimensions=4, context_columns=["nope"])
+    with pytest.raises(ValueError):
+        AgentHarness(Doc, "embedding", embedder, dimensions=4, top_k=0)
+    with pytest.raises(ValueError):
+        AgentHarness(Doc, "embedding", embedder, dimensions=4, max_context_chars=0)
+
+    class ShortClient(EmbeddingClient):
+        dimensions = 2
+
+        def embed(self, text: str) -> list[float]:
+            return [0.0, 0.0]
+
+        def embed_many(self, texts: list[str]) -> list[list[float]]:
+            return [[0.0, 0.0]]
+
+    Doc.objects.create(text="one")
+    Doc.objects.create(text="two")
+    harness = AgentHarness(Doc, "embedding", ShortClient(), top_k=1)
+    with pytest.raises(ValueError):
+        harness.index_documents()
