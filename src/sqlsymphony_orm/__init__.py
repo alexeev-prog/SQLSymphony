@@ -120,7 +120,7 @@ from sqlsymphony_orm.vectors import VectorIndex, cosine_similarity, euclidean_di
 
 logger.disable("sqlsymphony_orm")
 
-__version__ = "0.6.0"
+__version__ = "1.0.0"
 __author__ = "alexeev-prog"
 __license__ = "GNU GPL v3"
 __language__ = "Python 3.12+"
