@@ -77,7 +77,7 @@ def test_introduction(capsys) -> None:
     introduction()
     output = capsys.readouterr().out
     assert "SQLSymphony ORM" in output
-    assert "0.6.0" in output
+    assert "1.0.0" in output
 
 
 def test_setup_logger(tmp_path) -> None:
