@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sqlsymphony-orm"
-version = "0.6.0"
+version = "1.0.0"
 description = "A typed, multi-backend SQL ORM for Python: async, AI/vector, encodings, safe migrations"
 readme = "README.md"
 license = "GPL-3.0-or-later"
