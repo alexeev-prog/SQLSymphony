@@ -20,6 +20,22 @@
 - Added N+1 detection, an LRU/TTL cache and OpenTelemetry tracing.
 - Added Pydantic v2 schema generation, data validation and pandas/polars/pyarrow export.
 - Added the `AgentHarness` retrieval-augmented prompt helper with OpenAI and local embedders.
+- Added `HashingEmbeddingClient` (deterministic offline embeddings) and
+  `CachedEmbeddingClient` (LRU/TTL cache with hit/miss statistics).
+- OpenAI embeddings now support request batching, optional retries with
+  exponential backoff, `timeout`, `dimensions` and L2 normalisation; empty
+  batches are no-ops and short responses raise `ValueError`.
+- Local embeddings now strip client-only options before constructing the model,
+  support `normalize`/`batch_size` for sentence-transformers and skip model
+  loading for empty batches.
+- Vector search gained `l2`/`cosine` metrics, batched `add_many()`, `remove()`,
+  a `backend` property and eager query-dimension validation.
+- The harness gained `Retrieved`/`Answer` objects, `retrieve()` and
+  `answer_with_sources()` (numbered citations), `chunk_text()`,
+  `context_columns`, `prompt_template`, `max_context_chars`,
+  `index_documents(only_missing=True)` and embedder-length validation.
+- Added `ai-local` and `vectors` extras, `docs/en/ai.md`, `docs/ru/ai.md`,
+  RAG and embedding-provider tutorials in both languages, and examples 17–19.
 - Added `SyncEngine` for offline-first replication with conflict policies.
 - Added `AsyncEngine.create()` classmethod, `to_arrow_batches()` and new examples.
 - Kept 100% test coverage and `mypy`-clean sources; added `security`, `ml`, `ai`

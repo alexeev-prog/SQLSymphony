@@ -11,9 +11,14 @@ from rich.table import Table
 
 from sqlsymphony_orm.ai import (
     AgentHarness,
+    Answer,
+    CachedEmbeddingClient,
     EmbeddingClient,
+    HashingEmbeddingClient,
     LocalEmbeddingClient,
     OpenAIEmbeddingClient,
+    Retrieved,
+    chunk_text,
 )
 from sqlsymphony_orm.async_orm import AsyncEngine
 from sqlsymphony_orm.backup import (
@@ -169,6 +174,7 @@ def setup_logger(
 
 __all__ = [
     "AgentHarness",
+    "Answer",
     "AsyncEngine",
     "AutogenMigrations",
     "BaseDataType",
@@ -176,6 +182,7 @@ __all__ = [
     "BinaryField",
     "BlobField",
     "BooleanField",
+    "CachedEmbeddingClient",
     "CharField",
     "CheckConstraint",
     "Cipher",
@@ -199,6 +206,7 @@ __all__ = [
     "FieldValidationError",
     "FloatField",
     "ForeignKey",
+    "HashingEmbeddingClient",
     "Index",
     "IntegerField",
     "IntegrityError",
@@ -228,6 +236,7 @@ __all__ = [
     "RealField",
     "RelatedManager",
     "RelationError",
+    "Retrieved",
     "SQLSymphonyError",
     "SQLSymphonyException",
     "SQLSymphonyTracer",
@@ -247,6 +256,7 @@ __all__ = [
     "UniqueConstraintError",
     "VectorIndex",
     "backup_sqlite",
+    "chunk_text",
     "configure",
     "cosine_similarity",
     "diff_model",

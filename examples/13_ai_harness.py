@@ -1,48 +1,24 @@
-"""Retrieval-augmented answering over stored vectors.
+"""Retrieval-augmented answering over stored vectors (fully offline).
 
-The example uses a tiny deterministic embedder so it runs offline.  In a real
-application pass ``OpenAIEmbeddingClient`` or ``LocalEmbeddingClient`` and any
-``prompt -> answer`` callable as the LLM.
+The example uses the built-in deterministic ``HashingEmbeddingClient`` so it
+runs without an API key.  Swap it for ``OpenAIEmbeddingClient`` or
+``LocalEmbeddingClient`` to get semantic embeddings.
 """
 
 from __future__ import annotations
 
 import tempfile
 from pathlib import Path
-from typing import ClassVar
 
-from sqlsymphony_orm import AgentHarness, EmbeddingClient, Model, TextField, configure
-
-
-class ToyEmbedder(EmbeddingClient):
-    """Map keywords to a small hand-written vector space."""
-
-    WORDS: ClassVar[dict[str, list[float]]] = {
-        "refund": [1.0, 0.0, 0.0],
-        "policy": [0.9, 0.1, 0.0],
-        "shipping": [0.0, 1.0, 0.0],
-        "delivery": [0.1, 0.9, 0.0],
-        "office": [0.0, 0.0, 1.0],
-    }
-
-    def __init__(self, dims: int = 3) -> None:
-        self.dims = dims
-
-    def embed(self, text: str) -> list[float]:
-        vector = [0.0] * self.dims
-        for word, vec in self.WORDS.items():
-            if word in text.lower():
-                for index, value in enumerate(vec):
-                    vector[index] += value
-        return vector or [0.01] * self.dims
-
-    def embed_many(self, texts: list[str]) -> list[list[float]]:
-        return [self.embed(text) for text in texts]
+from sqlsymphony_orm import AgentHarness, Model, TextField, configure
+from sqlsymphony_orm.ai import CachedEmbeddingClient, HashingEmbeddingClient
 
 
 def fake_llm(prompt: str) -> str:
-    """Stand-in for a real completion call."""
-    return "Refunds are accepted within 30 days." if "refund" in prompt else "No context."
+    """Stand-in for a real completion call (it can see the retrieved context)."""
+    if "refund" in prompt.lower():
+        return "Refunds are accepted within 30 days of purchase."
+    return "I do not know based on the provided context."
 
 
 def main() -> None:
@@ -62,13 +38,18 @@ def main() -> None:
             ]
         )
 
-        harness = AgentHarness(Doc, "embedding", ToyEmbedder(3), dimensions=3, top_k=2)
+        embedder = CachedEmbeddingClient(HashingEmbeddingClient(64), max_size=128, ttl=3600)
+        harness = AgentHarness(Doc, "embedding", embedder, top_k=2)
         print("indexed:", harness.index_documents())
 
-        for doc, distance in harness.similar("refund policy?"):
-            print("similar:", doc.text, round(distance, 3))
+        print("-- retrieved sources --")
+        for number, source in enumerate(harness.retrieve("refund policy?"), start=1):
+            print(f"[{number}] score={source.score:.3f} {source.text}")
 
-        print("answer:", harness.answer("What is the refund policy?", llm=fake_llm))
+        result = harness.answer_with_sources("What is the refund policy?", llm=fake_llm)
+        print("answer:", result.text)
+        print("sources used:", len(result.sources))
+        print("cache:", embedder.stats())
 
 
 if __name__ == "__main__":
